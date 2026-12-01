@@ -48,9 +48,9 @@ if [ -n "$VERSION" ] && [ "$BUILT" != "$VERSION" ]; then
     exit 1
 fi
 echo "Built $APP_NAME $BUILT ($ID), $(lipo -archs "$APP/Contents/MacOS/$APP_NAME"), signed by $IDENTITY"
-# The fork certificate is self-signed, so upstream's Developer ID check can never pass here.
+# Self-signed and profile-less, so upstream's Developer ID and iCloud checks can never pass here.
 grep -v 'Authority=Developer ID Application: \|timestamped Developer ID' Scripts/verify-signature.sh \
-    > "$RUNNER_TEMP/verify-signature.sh"
+    | perl -0pe 's/\n# iCloud Sync:.*?(?=\nif \[ "\$STATUS")//s' > "$RUNNER_TEMP/verify-signature.sh"
 bash "$RUNNER_TEMP/verify-signature.sh" "$APP"
 
 mkdir -p "$RUNNER_TEMP/dist"

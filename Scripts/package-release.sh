@@ -1,18 +1,17 @@
 #!/bin/bash
-# Notarize a release DMG and zip the stapled app. Usage: package-release.sh <app> <dmg> <zip>
+# Notarize the DMG, then zip and sign the stapled app. Usage: package-release.sh <app> <dmg> <zip>
 set -euo pipefail
 
 APP="${1:?usage: package-release.sh <app> <dmg> <zip>}" DMG="${2:?}" ZIP="${3:?}"
 : "${SIGNING_IDENTITY:?}" "${NOTARY_KEY_P8_BASE64:?}" "${NOTARY_KEY_ID:?}" "${NOTARY_ISSUER_ID:?}"
-KEY="$(mktemp)" STAGE="$(mktemp -d)"
-trap 'rm -rf "$KEY" "$STAGE"' EXIT
+: "${UPDATE_SIGNING_KEY:?}"
+KEY="$(mktemp)"
+trap 'rm -f "$KEY"' EXIT
 base64 --decode <<< "$NOTARY_KEY_P8_BASE64" > "$KEY"
 AUTH=(--key "$KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID")
 
-ditto "$APP" "$STAGE/${APP##*/}"
-ln -s /Applications "$STAGE/Applications"
-mkdir -p "$(dirname "$DMG")" "$(dirname "$ZIP")"
-diskutil image create from "$STAGE" --format UDZO --volumeName "$(basename "$APP" .app)" "$DMG"
+mkdir -p "$(dirname "$ZIP")"
+"$(dirname "$0")/make-dmg.sh" "$APP" "$DMG"
 codesign -s "$SIGNING_IDENTITY" --timestamp "$DMG"
 
 RESULT="$(xcrun notarytool submit "$DMG" "${AUTH[@]}" --wait --timeout 2h --output-format json)" || true
@@ -27,3 +26,4 @@ xcrun stapler staple "$DMG"
 xcrun stapler staple "$APP"
 # Only `ditto` keeps the signature verifiable; plain `zip` drops symlinks and the seal.
 ditto -c -k --keepParent --sequesterRsrc "$APP" "$ZIP"
+"$(dirname "$0")/sign-update.swift" "$APP" "$ZIP"
