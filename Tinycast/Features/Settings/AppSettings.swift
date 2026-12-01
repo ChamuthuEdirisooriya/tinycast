@@ -742,6 +742,7 @@ final class AppSettings {
         case .clipboardRetention: adopt(\.clipboardRetention, from: stored)
         case .clipboardDefaultAction: adopt(\.clipboardDefaultAction, from: stored)
         case .clipboardDisabledApps: adopt(\.clipboardDisabledApps, from: stored)
+        case .clipboardMovesPastedToTop: adopt(\.clipboardMovesPastedToTop, from: stored)
         case .hyperKey: adopt(\.hyperKey, from: stored)
         case .hyperKeyIncludesShift: adopt(\.hyperKeyIncludesShift, from: stored)
         case .hyperKeyQuickPress: adopt(\.hyperKeyQuickPress, from: stored)
