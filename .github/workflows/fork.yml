@@ -27,7 +27,7 @@ jobs:
     name: Check the branch
     if: github.event_name == 'push'
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 150
     concurrency:
       group: fork-check
       cancel-in-progress: true
@@ -78,7 +78,7 @@ jobs:
     name: Sync upstream release
     if: github.event_name != 'push'
     runs-on: xcode-27
-    timeout-minutes: 90
+    timeout-minutes: 150
     concurrency:
       group: fork-release
       cancel-in-progress: false
