@@ -74,25 +74,19 @@ jobs:
           path: ${{ runner.temp }}/dist/
           retention-days: 14
 
-  release:
-    name: Sync upstream release
+  # On Linux, so a day with nothing to publish never waits on the scarce macOS runner.
+  upstream:
+    name: Look for a new upstream release
     if: github.event_name != 'push'
-    runs-on: xcode-27
-    timeout-minutes: 150
-    concurrency:
-      group: fork-release
-      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.upstream.outputs.tag }}
+      version: ${{ steps.upstream.outputs.version }}
+      publish: ${{ steps.upstream.outputs.publish }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.BRANCH }}
-          fetch-depth: 0
-          # Pushing a merge that touches upstream's own workflow files needs a token GITHUB_TOKEN
-          # can never be: a fine-grained PAT with Contents and Workflows write on this fork.
-          token: ${{ secrets.FORK_PUSH_TOKEN || github.token }}
-
       - name: Find the newest upstream release
         id: upstream
         run: |
@@ -113,10 +107,29 @@ jobs:
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
 
+  release:
+    name: Sync upstream release
+    needs: upstream
+    if: needs.upstream.outputs.publish == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 150
+    concurrency:
+      group: fork-release
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BRANCH }}
+          fetch-depth: 0
+          # Pushing a merge that touches upstream's own workflow files needs a token GITHUB_TOKEN
+          # can never be: a fine-grained PAT with Contents and Workflows write on this fork.
+          token: ${{ secrets.FORK_PUSH_TOKEN || github.token }}
+
       - name: Merge the upstream release into the branch
-        if: steps.upstream.outputs.publish == 'true'
         env:
-          TAG: ${{ steps.upstream.outputs.tag }}
+          TAG: ${{ needs.upstream.outputs.tag }}
         run: |
           git config user.name "$GIT_NAME"
           git config user.email "$GIT_EMAIL"
@@ -129,24 +142,20 @@ jobs:
           fi
           git log -1 --format='Branch is now %h %s'
 
-      - if: steps.upstream.outputs.publish == 'true'
-        run: .github/fork/select-xcode.sh
+      - run: .github/fork/select-xcode.sh
 
       - name: Install SwiftLint
-        if: steps.upstream.outputs.publish == 'true'
         run: command -v swiftlint || brew install swiftlint
 
       - name: Lint
-        if: steps.upstream.outputs.publish == 'true'
         env:
-          TAG: ${{ steps.upstream.outputs.tag }}
+          TAG: ${{ needs.upstream.outputs.tag }}
         # Upstream lints before it tags, so its release's own migrations must not count as shipped.
         run: |
           git tag -d "$TAG" >/dev/null
           ./Scripts/lint.sh
 
       - name: Model files import no UI framework
-        if: steps.upstream.outputs.publish == 'true'
         run: |
           if grep -rln 'import AppKit\|import SwiftUI\|import Cocoa' Tinycast/Features/*/Model/; then
             echo "::error::A Features/*/Model/ file above imports AppKit, SwiftUI or Cocoa"
@@ -154,19 +163,16 @@ jobs:
           fi
 
       - name: Tests against upstream
-        if: steps.upstream.outputs.publish == 'true'
         run: .github/fork/test-against-upstream.sh
 
       - name: Signed release build
-        if: steps.upstream.outputs.publish == 'true'
         env:
           SIGNING_P12_BASE64: ${{ secrets.FORK_SIGNING_P12_BASE64 }}
           SIGNING_P12_PASSWORD: ${{ secrets.FORK_SIGNING_P12_PASSWORD }}
           REQUIRE_SIGNING: 1
-        run: .github/fork/build-app.sh "${{ steps.upstream.outputs.version }}"
+        run: .github/fork/build-app.sh "${{ needs.upstream.outputs.version }}"
 
       - name: Push the merged branch
-        if: steps.upstream.outputs.publish == 'true'
         run: |
           if ! git push origin "HEAD:$BRANCH"; then
             echo "::error::Could not push $BRANCH. If upstream changed its .github/workflows files, add a FORK_PUSH_TOKEN secret (a fine-grained token with Contents and Workflows write on this fork) and run again."
@@ -174,16 +180,15 @@ jobs:
           fi
 
       - name: Publish the release
-        if: steps.upstream.outputs.publish == 'true'
         env:
-          TAG: ${{ steps.upstream.outputs.tag }}
-          VERSION: ${{ steps.upstream.outputs.version }}
+          TAG: ${{ needs.upstream.outputs.tag }}
+          VERSION: ${{ needs.upstream.outputs.version }}
         run: |
           {
             echo "Tinycast $VERSION, plus this fork's **Move pasted items to the top** setting."
             echo
             gh api "repos/$UPSTREAM/releases/tags/$TAG" --jq '.body // ""'
           } > "$RUNNER_TEMP/notes.md"
-          gh release create "$VERSION" "$RUNNER_TEMP/dist/Tinycast-Plus-$VERSION.zip" \
+          gh release create "$VERSION" "$RUNNER_TEMP/dist/Tinycast-$VERSION.zip" \
             --repo "$GITHUB_REPOSITORY" --target "$(git rev-parse HEAD)" \
             --title "Tinycast Plus $VERSION" --notes-file "$RUNNER_TEMP/notes.md"

@@ -27,11 +27,11 @@ final class ClipboardEditPromotionTests {
         store.addText("newer row", sourceBundleID: nil)
         palette.prepare(mode: .clipboard)
         let before = store.items.map(\.id)
+        store.movesUsedToTop = { promoting }
 
         let runner = ClipboardEditRunner(
             store: store, palette: palette, pasteboard: board,
-            editText: { _ in "final selected" }, showMessage: { _, _ in },
-            promotes: { promoting })
+            editText: { _ in "final selected" }, showMessage: { _, _ in })
         await runner.edit(item)
 
         #expect(board.string(forType: .string) == "final selected")

@@ -9,7 +9,8 @@ Tinycast, keeps its own settings and history, and updates only from this fork's 
 [`fork.yml`](../workflows/fork.yml) runs daily. When upstream publishes a new stable release
 `vX.Y.Z`, it merges that release into this branch, runs lint, the Model purity check and the test
 suite (failing only on a test that passes on upstream), builds a signed Release app and publishes it
-here as release `X.Y.Z`. The installed app finds it on its daily update check.
+here as release `X.Y.Z`. The installed app finds it on its daily update check, which accepts only an
+archive named exactly `Tinycast-X.Y.Z.zip`.
 
 A merge conflict or a new test failure stops the run before anything is pushed or published, and
 GitHub emails the failure. Resolve it on this branch, push, then use **Run workflow**.

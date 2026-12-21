@@ -438,7 +438,11 @@ final class ClipboardStore {
         return inserted
     }
 
+    /// The user's say over whether using an entry moves it to the top of the history.
+    @ObservationIgnored var movesUsedToTop: @MainActor () -> Bool = { true }
+
     func promote(_ item: ClipboardItem) {
+        guard movesUsedToTop() else { return }
         // A pinned row holds its place, so re-recencying it would rewrite for no change.
         guard !item.isPinned, items.first?.id != item.id else { return }
         reinsert(item.with(createdAt: Date(), pinnedAt: nil))

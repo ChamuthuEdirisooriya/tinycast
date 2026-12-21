@@ -54,5 +54,5 @@ grep -v 'Authority=Developer ID Application: \|timestamped Developer ID' Scripts
 bash "$RUNNER_TEMP/verify-signature.sh" "$APP"
 
 mkdir -p "$RUNNER_TEMP/dist"
-# `ditto` keeps the seal intact, and a name without "-Universal-" is the one Apple silicon takes.
-ditto -c -k --keepParent --sequesterRsrc "$APP" "$RUNNER_TEMP/dist/Tinycast-Plus-$BUILT.zip"
+# `ditto` keeps the seal intact, and the updater takes only an archive with exactly this name.
+ditto -c -k --keepParent --sequesterRsrc "$APP" "$RUNNER_TEMP/dist/Tinycast-$BUILT.zip"
